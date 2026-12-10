@@ -20,6 +20,8 @@ import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.Constants.MotorIDConstants;
 import frc.robot.commands.DriveCommands;
 import frc.robot.generated.TunerConstants;
+import frc.robot.subsystems.climber.Climber;
+import frc.robot.subsystems.climber.ClimberIOTalonFX;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.GyroIO;
 import frc.robot.subsystems.drive.GyroIOPigeon2;
@@ -45,8 +47,11 @@ public class RobotContainer {
   private final EndEffector endEffector;
   private final Elevator elevator;
 
+  private final Climber climb;
+
   // Controller
-  private final CommandXboxController controller = new CommandXboxController(0);
+  private final CommandXboxController operatorController = new CommandXboxController(1);
+  private final CommandXboxController driverController = new CommandXboxController(0);
 
   // Triggers
   private final Trigger elevatorToggle;
@@ -82,6 +87,15 @@ public class RobotContainer {
                     MotorIDConstants.ELEVATOR_MOTOR_ID2,
                     MotorIDConstants.ELEVATOR_ENCODER_ID,
                     4));
+        climb =
+            new Climber(
+                7,
+                new ClimberIOTalonFX(
+                    MotorIDConstants.CLIMBER_TOP_MOTOR_ID,
+                    MotorIDConstants.CLIMBER_MOTOR_ID1,
+                    MotorIDConstants.CLIMBER_MOTOR_ID2,
+                    MotorIDConstants.SERVO_CHANNE1,
+                    MotorIDConstants.SERVO_CHANNE2));
 
         elevatorToggle = new Trigger(() -> elevator.getToggle());
 
@@ -107,6 +121,15 @@ public class RobotContainer {
                     MotorIDConstants.ELEVATOR_MOTOR_ID2,
                     MotorIDConstants.ELEVATOR_ENCODER_ID,
                     4));
+        climb =
+            new Climber(
+                7,
+                new ClimberIOTalonFX(
+                    MotorIDConstants.CLIMBER_TOP_MOTOR_ID,
+                    MotorIDConstants.CLIMBER_MOTOR_ID1,
+                    MotorIDConstants.CLIMBER_MOTOR_ID2,
+                    MotorIDConstants.SERVO_CHANNE1,
+                    MotorIDConstants.SERVO_CHANNE2));
 
         elevatorToggle = new Trigger(() -> elevator.getToggle());
 
@@ -132,6 +155,15 @@ public class RobotContainer {
                     MotorIDConstants.ELEVATOR_MOTOR_ID2,
                     MotorIDConstants.ELEVATOR_ENCODER_ID,
                     4));
+        climb =
+            new Climber(
+                7,
+                new ClimberIOTalonFX(
+                    MotorIDConstants.CLIMBER_TOP_MOTOR_ID,
+                    MotorIDConstants.CLIMBER_MOTOR_ID1,
+                    MotorIDConstants.CLIMBER_MOTOR_ID2,
+                    MotorIDConstants.SERVO_CHANNE1,
+                    MotorIDConstants.SERVO_CHANNE2));
         elevatorToggle = new Trigger(() -> elevator.getToggle());
 
         break;
@@ -171,25 +203,25 @@ public class RobotContainer {
     drive.setDefaultCommand(
         DriveCommands.joystickDrive(
             drive,
-            () -> -controller.getLeftY(),
-            () -> -controller.getLeftX(),
-            () -> -controller.getRightX()));
+            () -> -driverController.getLeftY(),
+            () -> -driverController.getLeftX(),
+            () -> -driverController.getRightX()));
 
     // Lock to 0° when A button is held
-    controller
+    driverController
         .a()
         .whileTrue(
             DriveCommands.joystickDriveAtAngle(
                 drive,
-                () -> -controller.getLeftY(),
-                () -> -controller.getLeftX(),
+                () -> -driverController.getLeftY(),
+                () -> -driverController.getLeftX(),
                 () -> Rotation2d.kZero));
 
     // Switch to X pattern when X button is pressed
-    controller.x().onTrue(Commands.runOnce(drive::stopWithX, drive));
+    driverController.x().onTrue(Commands.runOnce(drive::stopWithX, drive));
 
     // Reset gyro to 0° when B button is pressed
-    controller
+    driverController
         .b()
         .onTrue(
             Commands.runOnce(
@@ -199,12 +231,18 @@ public class RobotContainer {
                     drive)
                 .ignoringDisable(true));
 
-    controller.rightBumper().whileTrue(endEffector.runEffector(4));
+    driverController.rightBumper().onTrue(climb.servoRetractCommand());
+    driverController.leftTrigger().whileTrue(climb.down());
+    driverController.povDown().whileTrue(climb.down());
+    driverController.povUp().whileTrue(climb.up());
+    driverController.rightTrigger().whileTrue(climb.topMotor());
 
-    controller.povDown().onTrue(elevator.executePreset(ElevatorState.Default));
-    controller.povLeft().onTrue(elevator.executePreset(ElevatorState.CoralL2));
-    controller.povRight().onTrue(elevator.executePreset(ElevatorState.CoralL3));
-    controller.povUp().onTrue(elevator.executePreset(ElevatorState.CoralL4));
+    operatorController.rightBumper().whileTrue(endEffector.runEffector(4));
+
+    operatorController.povDown().onTrue(elevator.executePreset(ElevatorState.Default));
+    operatorController.povLeft().onTrue(elevator.executePreset(ElevatorState.CoralL2));
+    operatorController.povRight().onTrue(elevator.executePreset(ElevatorState.CoralL3));
+    operatorController.povUp().onTrue(elevator.executePreset(ElevatorState.CoralL4));
   }
 
   /**
